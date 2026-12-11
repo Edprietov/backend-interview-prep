@@ -27,6 +27,8 @@
   label { display:flex; gap:10px; padding:10px 0; cursor:pointer; align-items:flex-start; }
   input[type=checkbox] { margin-top:5px; width:16px; height:16px; accent-color:var(--accent); flex:none; }
   input:checked + span { color:var(--muted); text-decoration:line-through; }
+  .tabs { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:20px; }
+  .tabs button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
   .tools { display:flex; gap:8px; margin-bottom:16px; }
   button { font:inherit; font-size:.85rem; padding:6px 12px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--text); cursor:pointer; }
   .err { padding:16px; border:1px solid var(--line); border-radius:12px; background:var(--card); }
@@ -34,16 +36,27 @@
 </head>
 <body>
 <main>
-  <h1>Preparación: Software Engineer Backend</h1>
-  <p class="sub">El progreso se guarda en este navegador. El contenido viene de <a href="PLAN.md">PLAN.md</a>.</p>
+  <h1>Preparación de entrevistas</h1>
+  <p class="sub">El progreso se guarda en este navegador. Contenido: <a id="src" href="#">plan en Markdown</a>.</p>
+  <div class="tabs" id="tabs"></div>
   <div class="bar"><i id="fill"></i></div>
   <div class="total"><span id="pct">0%</span><span id="count"></span></div>
   <div class="tools"><button id="expand">Expandir todo</button><button id="reset">Reiniciar progreso</button></div>
   <div id="root">Cargando…</div>
 </main>
 <script>
-const KEY = 'backend-prep-progress-v1';
-const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+const PLANS = [
+  { id: 'backend', file: 'plans/backend-engineer.md', label: 'Backend Engineer', legacyKey: 'backend-prep-progress-v1' },
+  { id: 'ai', file: 'plans/ai-solutions-engineer.md', label: 'AI Solutions Engineer' },
+];
+let plan = PLANS.find(p => p.id === location.hash.slice(1)) || PLANS[0];
+let KEY, saved;
+function loadSaved() {
+  KEY = 'prep-progress:' + plan.id;
+  const raw = localStorage.getItem(KEY) || (plan.legacyKey && localStorage.getItem(plan.legacyKey));
+  saved = JSON.parse(raw || '{}');
+}
+loadSaved();
 const root = document.getElementById('root');
 
 function persist() { localStorage.setItem(KEY, JSON.stringify(saved)); }
@@ -112,9 +125,22 @@ document.getElementById('reset').onclick = () => {
   }
 };
 
-fetch('PLAN.md').then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+function loadPlan() {
+  loadSaved();
+  document.getElementById('src').href = plan.file;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.id === plan.id));
+  root.textContent = 'Cargando…';
+  fetch(plan.file).then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
   .then(md => render(parse(md)))
   .catch(() => { root.innerHTML = '<div class="err">No se pudo cargar PLAN.md. Abre esta página desde GitHub Pages o con un servidor local (<code>python3 -m http.server</code>); no funciona con <code>file://</code>.</div>'; });
+}
+const tabs = document.getElementById('tabs');
+PLANS.forEach(p => {
+  const b = document.createElement('button'); b.textContent = p.label; b.dataset.id = p.id;
+  b.onclick = () => { plan = p; location.hash = p.id; loadPlan(); };
+  tabs.append(b);
+});
+loadPlan();
 </script>
 </body>
 </html>
