@@ -132,7 +132,7 @@ function loadPlan() {
   root.textContent = 'Cargando…';
   fetch(plan.file).then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
   .then(md => render(parse(md)))
-  .catch(() => { root.innerHTML = '<div class="err">No se pudo cargar PLAN.md. Abre esta página desde GitHub Pages o con un servidor local (<code>python3 -m http.server</code>); no funciona con <code>file://</code>.</div>'; });
+  .catch(() => { root.innerHTML = '<div class="err">No se pudo cargar el plan. Abre esta página desde GitHub Pages o con un servidor local (<code>python3 -m http.server</code>); no funciona con <code>file://</code>.</div>'; });
 }
 const tabs = document.getElementById('tabs');
 PLANS.forEach(p => {
