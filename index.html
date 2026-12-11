@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prep Entrevista Backend</title>
+<style>
+  :root { --bg:#f7f7f5; --card:#fff; --text:#1f2328; --muted:#656d76; --accent:#2f6fed; --ok:#1a7f37; --line:#e2e2de; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#14161a; --card:#1d2026; --text:#e6e8eb; --muted:#9aa3ad; --accent:#6c9bff; --ok:#3fb950; --line:#2d3139; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width:760px; margin:0 auto; padding:24px 16px 64px; }
+  h1 { font-size:1.5rem; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 20px; }
+  .bar { height:10px; background:var(--line); border-radius:99px; overflow:hidden; }
+  .bar > i { display:block; height:100%; width:0; background:var(--ok); transition:width .25s; }
+  .total { display:flex; justify-content:space-between; margin:8px 0 24px; color:var(--muted); font-size:.9rem; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:12px; margin-bottom:14px; overflow:hidden; }
+  summary { cursor:pointer; padding:14px 16px; font-weight:600; display:flex; justify-content:space-between; gap:12px; list-style:none; }
+  summary::-webkit-details-marker { display:none; }
+  summary span.n { color:var(--muted); font-weight:400; font-size:.9rem; white-space:nowrap; }
+  summary.done span.n { color:var(--ok); }
+  ul { list-style:none; margin:0; padding:0 16px 10px; }
+  li { border-top:1px solid var(--line); }
+  label { display:flex; gap:10px; padding:10px 0; cursor:pointer; align-items:flex-start; }
+  input[type=checkbox] { margin-top:5px; width:16px; height:16px; accent-color:var(--accent); flex:none; }
+  input:checked + span { color:var(--muted); text-decoration:line-through; }
+  .tools { display:flex; gap:8px; margin-bottom:16px; }
+  button { font:inherit; font-size:.85rem; padding:6px 12px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--text); cursor:pointer; }
+  .err { padding:16px; border:1px solid var(--line); border-radius:12px; background:var(--card); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Preparación: Software Engineer Backend</h1>
+  <p class="sub">El progreso se guarda en este navegador. El contenido viene de <a href="PLAN.md">PLAN.md</a>.</p>
+  <div class="bar"><i id="fill"></i></div>
+  <div class="total"><span id="pct">0%</span><span id="count"></span></div>
+  <div class="tools"><button id="expand">Expandir todo</button><button id="reset">Reiniciar progreso</button></div>
+  <div id="root">Cargando…</div>
+</main>
+<script>
+const KEY = 'backend-prep-progress-v1';
+const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+const root = document.getElementById('root');
+
+function persist() { localStorage.setItem(KEY, JSON.stringify(saved)); }
+
+function parse(md) {
+  const groups = []; let cur = null;
+  for (const line of md.split('\n')) {
+    const h = line.match(/^## (.+)/);
+    if (h) { cur = { title: h[1], tasks: [] }; groups.push(cur); continue; }
+    const t = line.match(/^- \[( |x)\] (.+)/i);
+    if (t && cur) cur.tasks.push({ text: t[2], mdDone: t[1].toLowerCase() === 'x' });
+  }
+  return groups.filter(g => g.tasks.length);
+}
+
+function isDone(task) { return task.text in saved ? saved[task.text] : task.mdDone; }
+
+function render(groups) {
+  root.innerHTML = '';
+  groups.forEach((g, gi) => {
+    const sec = document.createElement('section');
+    const det = document.createElement('details');
+    det.open = gi === 0;
+    const sum = document.createElement('summary');
+    const title = document.createElement('span'); title.textContent = g.title;
+    const n = document.createElement('span'); n.className = 'n';
+    sum.append(title, n); det.append(sum);
+    const ul = document.createElement('ul');
+    g.tasks.forEach(task => {
+      const li = document.createElement('li');
+      const lab = document.createElement('label');
+      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = isDone(task);
+      const sp = document.createElement('span'); sp.textContent = task.text;
+      cb.addEventListener('change', () => { saved[task.text] = cb.checked; persist(); update(); });
+      lab.append(cb, sp); li.append(lab); ul.append(li);
+    });
+    det.append(ul); sec.append(det); root.append(sec);
+    g.sum = sum; g.n = n;
+  });
+  window.__groups = groups;
+  update();
+}
+
+function update() {
+  let done = 0, total = 0;
+  for (const g of window.__groups) {
+    const d = g.tasks.filter(isDone).length;
+    g.n.textContent = d + '/' + g.tasks.length;
+    g.sum.classList.toggle('done', d === g.tasks.length);
+    done += d; total += g.tasks.length;
+  }
+  const pct = total ? Math.round(done / total * 100) : 0;
+  document.getElementById('fill').style.width = pct + '%';
+  document.getElementById('pct').textContent = pct + '%';
+  document.getElementById('count').textContent = done + ' de ' + total + ' tareas';
+}
+
+document.getElementById('expand').onclick = () => {
+  const ds = root.querySelectorAll('details');
+  const open = [...ds].some(d => !d.open);
+  ds.forEach(d => d.open = open);
+};
+document.getElementById('reset').onclick = () => {
+  if (confirm('¿Borrar todo el progreso guardado en este navegador?')) {
+    for (const k in saved) delete saved[k]; persist(); render(window.__groups);
+  }
+};
+
+fetch('PLAN.md').then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+  .then(md => render(parse(md)))
+  .catch(() => { root.innerHTML = '<div class="err">No se pudo cargar PLAN.md. Abre esta página desde GitHub Pages o con un servidor local (<code>python3 -m http.server</code>); no funciona con <code>file://</code>.</div>'; });
+</script>
+</body>
+</html>
